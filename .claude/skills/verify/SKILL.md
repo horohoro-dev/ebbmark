@@ -28,6 +28,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 Rust を変えた場合は `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` も実行します。
 
+画面や Rust 側の動作に関わる変更なら、`run-app` skill の手順で `npm run e2e:linux` も実行します。
+
 ## 3. 公開前チェック
 
 ```bash
@@ -46,8 +48,7 @@ scripts/check-public-safety.sh
 `package.json` か `src-tauri/Cargo.toml` に依存を足した場合は、推移的な依存まで含めてライセンスを確認します。
 
 ```bash
-npx --yes license-checker-rseidelsohn --production --summary
-cargo tree --manifest-path src-tauri/Cargo.toml -e normal --format '{p} {l}' | sort -u
+npm run licenses
 ```
 
 MIT、Apache-2.0、BSD、ISC、CC0、Unlicense、Zlib、MPL-2.0 との選択式（`OR`）は許可します。GPL、AGPL、LGPL のみのもの、ライセンス不明のものがあれば、依存を入れずに代案を探し、ユーザーに報告します。

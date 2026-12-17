@@ -2,10 +2,6 @@
 
 ebbmark は Mac 向けの暗記用デスクトップアプリです。ユーザーが選んだフォルダ（以下、ワークスペース）にある Markdown と画像を、そのまま問題集として出題します。復習の間隔は FSRS（忘却曲線に基づく復習間隔の計算方法）で決めます。
 
-## 現在の状態
-
-計画の承認待ちです。アプリ本体の雛形（`package.json`、`src/`、`src-tauri/`）はまだありません。下の「開発コマンド」と「構成」は計画している形です。雛形を作ったら、この節を消し、実際の内容と食い違う記述を直してください。
-
 ## 作業の進め方
 
 - 承認済みの計画がある間は、完了条件を満たすまで、ユーザーの確認を待たずに次の作業へ進みます。途中経過の報告のために止まりません。
@@ -28,7 +24,7 @@ ebbmark は Mac 向けの暗記用デスクトップアプリです。ユーザ�
 | 学習履歴 | 回答の記録（回答ログ）と、FSRS のカード状態。アプリのデータ領域に保存する |
 | 評価 | FSRS の Again / Hard / Good / Easy。画面表示は「もう一度」「難しい」「普通」「簡単」 |
 
-## 開発コマンド（計画）
+## 開発コマンド
 
 Node.js 24 以上が必要です。理由は `ts-fsrs` 6 系が `engines.node >=24` を要求しているためです。このクラウド環境では `use-node-24` で切り替えます。
 
@@ -36,30 +32,47 @@ Node.js 24 以上が必要です。理由は `ts-fsrs` 6 系が `engines.node >=
 | --- | --- |
 | `npm install` | 依存を入れる |
 | `npm run tauri dev` | アプリを開発モードで起動する |
-| `npm run dev:web` | Tauri を使わずブラウザだけで画面を動かす。`samples/` を読む模擬バックエンドを使う |
+| `npm run dev:web` | Tauri を使わずブラウザだけで画面を動かす。`samples/`（環境変数 `EBBMARK_WEB_WORKSPACE` で変更可）を読む模擬バックエンドを使う |
 | `npm test` | Vitest（TypeScript のテスト）を実行する |
 | `npm run typecheck` | `tsc --noEmit` で型検査する |
-| `npm run lint` | Biome（整形と静的検査のツール）で検査する |
+| `npm run lint` | Biome（整形と静的検査のツール）で検査する。`npm run format` で自動修正する |
 | `npm run check` | 型検査、静的検査、TypeScript と Rust のテスト、公開前チェックをまとめて実行する |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust 側のテストを実行する |
+| `npm run e2e:linux` | 実際のアプリ（Linux 版）を仮想ディスプレイで起動し、tauri-driver で操作して確認する（`scripts/e2e-linux.sh`） |
+| `npm run licenses` | 依存のライセンスを確認する（`scripts/check-licenses.sh`） |
 | `npm run tauri build -- --bundles app` | Mac 用の `.app` を作る。Mac 上でのみ実行できる |
-| `scripts/check-public-safety.sh` | 公開してはいけない情報がコミットに入っていないか調べる（作成済み） |
+| `scripts/check-public-safety.sh` | 公開してはいけない情報がコミットに入っていないか調べる |
 
 `.app` は Mac 上でしかビルドできません。Tauri の公式手順（https://v2.tauri.app/distribute/macos-application-bundle/ ）が Mac での `tauri build` を前提にしているためです。Linux のクラウド環境では Linux 版の起動と `dev:web` で確認し、`.app` のビルドと最終確認は Mac で行います。
 
-## 構成（計画）
+## 構成
 
 ```
 src/
-  core/        解析・検証・選択肢の並べ替えと採点・出題順・FSRS・集計。React と Tauri に依存しない
-  backend/     ワークスペースと履歴へのアクセスを抽象化した境界。Tauri 版と dev:web 用の模擬版がある
-  ui/          React の画面と部品
+  core/          解析・検証・選択肢の並べ替えと採点・出題順・FSRS・履歴・集計。React と Tauri に依存しない
+    parser.ts      Markdown を問題に分割し、1問ずつ検証する（理由コードと説明文もここ）
+    workspace.ts   走査結果から出題できる問題と除外した問題を作る（ID の重複、画像の存在）
+    paths.ts       画像パスの解決（Markdown ファイルからの相対パス）
+    choices.ts     選択肢の並べ替えと採点
+    srs.ts         ts-fsrs のラッパー。カードの JSON との相互変換
+    history.ts     学習履歴の形式、記録、評価の変更、版の移行
+    queue.ts       出題順と新しい問題の1日の上限
+    stats.ts       サマリーの集計・絞り込み・並べ替え
+    locate.ts      コピー用の文字列（ID と場所、除外の理由）
+    settings.ts    設定の形式
+  backend/       画面からワークスペースと保存領域へアクセスする境界。tauri.ts（本番）と web.ts（dev:web 用）
+  ui/            React の画面と部品
 src-tauri/
-  src/         ワークスペースの走査・読み取り・監視、画像配信、設定と履歴の保存
-samples/       動作確認用のサンプル問題集（正常な問題と不正な問題の両方）
+  src/lib.rs       コマンド、画像の独自 URI スキーム（ebbimg）、ファイル監視
+  src/workspace.rs 走査と読み取り範囲の検査
+  src/appdata.rs   設定と履歴の保存（決まった名前だけ、一時ファイル経由で置き換え）
+  capabilities/    フロントエンドに与える権限（fs プラグインの権限は与えない）
+vite-mock-backend.ts  dev:web 用の模擬バックエンド（Vite のプラグイン）
+e2e/             実際のアプリを tauri-driver で操作する確認
+samples/         動作確認用のサンプル問題集（正常な問題と不正な問題の両方）
 docs/
   question-format.md  問題形式の仕様。別のワークスペースで AI に読ませる前提で書く
-scripts/       開発用スクリプト
+scripts/         開発用スクリプト
 ```
 
 ## 設計上の決まり
@@ -84,6 +97,7 @@ scripts/       開発用スクリプト
 - 1問の不備では、その1問だけを除外します。他の問題とファイルの読み込みは続けます。
 - 除外理由には、ファイルの相対パス、1始まりの行番号、決まった理由コード、日本語の説明を持たせます。理由コードは `docs/question-format.md` の一覧と一致させます。
 - ID が重複した場合は、重複したすべての問題を除外します。どちらか一方を勝手に採用しないためです。
+- `samples/invalid/` の各問題には `<!-- 除外理由: コード -->` を書きます。`src/core/samples.test.ts` が、実際の除外理由と一致するかを確かめます。
 
 ### 出題・採点・復習間隔
 
@@ -101,6 +115,8 @@ scripts/       開発用スクリプト
 - 履歴を書くのは回答を記録したときだけです。サマリーから問題を開いて閲覧しても、履歴と次回の出題日は変えません。
 - 保存形式には版番号を持たせます。形式を変えるときは、古い形式を読み込む移行処理とそのテストを同時に書きます。
 - 書き込みは一時ファイルに書いてから置き換える方式にし、途中で落ちても既存の履歴を壊さないようにします。
+- 履歴を読めなかった場合（壊れた JSON、未対応の版）は、回答の記録を止めます。空の履歴で既存のファイルを上書きしないためです。
+- ts-fsrs のカードは日付を Date で持ちます。保存するときは `srs.ts` の `toStored` / `fromStored` で ISO 8601 の文字列と相互変換します。
 
 ### 問題形式を変えるとき
 

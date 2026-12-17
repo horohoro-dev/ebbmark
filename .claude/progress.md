@@ -12,6 +12,6 @@ Stop フック（`scripts/hooks/continue-until-done.sh`）が読みます。未�
 - [x] 出題と回答: 選択肢の並べ替えと採点とテスト、出題画面と回答画面、ID と場所のコピー
 - [x] 復習間隔と履歴: FSRS の記録と Hard/Easy への変更、出題順と新しい問題の上限、履歴の保存と移行、テスト
 - [x] サマリー: 集計、並べ替えと絞り込み、問題の詳細（閲覧のみ）
-- [ ] 文書: docs/question-format.md、README.md、CLAUDE.md の更新
+- [x] 文書: docs/question-format.md、README.md、CLAUDE.md の更新
 - [ ] クラウド環境での確認: npm run check、Linux 版のビルド、dev:web で機能要件1〜8を操作
 - [ ] Mac での確認: .app のビルドと実際のアプリでの操作

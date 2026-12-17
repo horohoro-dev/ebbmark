@@ -175,6 +175,56 @@ describe('parseMarkdownFile: 問題の区切り', () => {
   })
 })
 
+describe('parseMarkdownFile: docs/question-format.md に書いた書き方', () => {
+  it('選択肢は * や + や番号付きのリストでも書ける', () => {
+    for (const marker of ['*', '+', '1.']) {
+      const [q] = parseMarkdownFile(
+        'a.md',
+        `## [m-1] 記号\n問題\n${marker} [x] A\n${marker} [ ] B\n`,
+      )
+      expect(q?.issues, marker).toEqual([])
+      expect(q?.choices.map((c) => c.correct)).toEqual([true, false])
+    }
+  })
+
+  it('~~~ のコードブロック内も区切りや選択肢として扱わない', () => {
+    const qs = parseMarkdownFile(
+      'a.md',
+      '## [t-1] チルダ\n問題\n~~~\n## [x-1] 偽\n- [x] 偽\n~~~\n### 答え\nx\n',
+    )
+    expect(qs).toHaveLength(1)
+    expect(qs[0]?.issues).toEqual([])
+  })
+
+  it('空白を含む画像パスは <> で囲める', () => {
+    const ws = buildWorkspace({
+      root: '/ws',
+      markdownFiles: [
+        {
+          path: 'a.md',
+          content: '## [s-1] 空白\n問題 ![図](<images/my figure.png>)\n### 答え\nx\n',
+        },
+      ],
+      imageFiles: ['images/my figure.png'],
+      skippedFiles: [],
+    })
+    expect(ws.excluded).toEqual([])
+  })
+
+  it('HTML コメントだけの問題文は空とみなす', () => {
+    const [q] = parseMarkdownFile('a.md', '## [c-1] コメント\n<!-- メモ -->\n\n- [x] A\n- [ ] B\n')
+    expect(q?.issues.map((i) => i.code)).toEqual(['missing_prompt'])
+  })
+
+  it('### 解説 が2つあれば除外する', () => {
+    const [q] = parseMarkdownFile(
+      'a.md',
+      '## [e-1] 解説2つ\n問題\n### 答え\nx\n### 解説\na\n### 解説\nb\n',
+    )
+    expect(q?.issues.map((i) => i.code)).toEqual(['duplicate_section'])
+  })
+})
+
 describe('parseMarkdownFile: 除外の判定', () => {
   const one = (md: string) => {
     const qs = parseMarkdownFile('bad.md', md)

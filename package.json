@@ -19,7 +19,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "check": "npm run typecheck && npm run lint && npm test && cargo test --manifest-path src-tauri/Cargo.toml && scripts/check-public-safety.sh",
-    "licenses": "scripts/check-licenses.sh"
+    "licenses": "scripts/check-licenses.sh",
+    "e2e:linux": "scripts/e2e-linux.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
