@@ -16,6 +16,9 @@ report() {
 
 noreply_re='@users\.noreply\.github\.com$'
 
+# 1〜2 はコミットを作る手元の環境向け。CI（GitHub Actions など）ではファイル内容の確認だけを行う
+if [[ "${CI:-}" != "true" ]]; then
+
 # 1. これから作るコミットの作者メールアドレス
 email="$(git config user.email || true)"
 if [[ ! "$email" =~ $noreply_re ]]; then
@@ -42,6 +45,8 @@ while IFS=$'\t' read -r sha ae ce; do
     report "コミット ${sha:0:9} のコミッターメールアドレスが noreply ではありません: ${ce}"
   fi
 done < <(git log --format='%H%x09%ae%x09%ce' "$range" 2>/dev/null || true)
+
+fi
 
 # 3. 追跡中とステージ済みのファイル
 mapfile -t files < <( { git ls-files; git diff --cached --name-only --diff-filter=ACMR; } | sort -u )
