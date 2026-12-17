@@ -16,4 +16,4 @@ Stop フック（`scripts/hooks/continue-until-done.sh`）が読みます。未�
 - [x] クラウド環境での確認: npm run check、Linux 版のビルド、dev:web で機能要件1〜8を操作
 - [ ] Mac での確認: .app のビルドと実際のアプリでの操作
 
-BLOCKED: Mac での確認（.app のビルドと実際のアプリでの操作）には、ユーザーの Mac を Remote Control でこのセッションにつなぐか、GitHub Actions の build-macos ワークフローの実行が必要。どちらもユーザーの判断を待つ。
+BLOCKED: .app のビルドと macOS でのテストは GitHub Actions（build-macos）で成功済み。Mac での実際の操作確認は、ユーザーが成果物の .app を開いて行う必要がある。

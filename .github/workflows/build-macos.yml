@@ -4,9 +4,6 @@ name: build-macos
 
 on:
   workflow_dispatch:
-  # 一時的: main に入る前の確認用。確認後に消す
-  push:
-    branches: [claude/practical-mayer-mbn3br]
 
 permissions:
   contents: read
