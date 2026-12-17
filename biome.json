@@ -32,6 +32,9 @@
       "preset": "recommended",
       "security": {
         "noDangerouslySetInnerHtml": "error"
+      },
+      "style": {
+        "noDescendingSpecificity": "off"
       }
     }
   }

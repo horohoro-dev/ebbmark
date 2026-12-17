@@ -37,7 +37,7 @@ export const ISSUE_MESSAGES: Record<ExclusionCode, string> = {
   file_unreadable: 'ファイルを読み込めません',
   missing_id: '見出しに [ID] がありません',
   invalid_id:
-    'ID に使えない文字が含まれています（英数字で始め、英数字・-・_・. のみ、64 文字まで）',
+    'ID の形式が不正です。英数字で始め、英数字と「-」「_」「.」だけを使い、64 文字以内にしてください',
   duplicate_id: '同じ ID の問題が複数あります',
   missing_title: '見出しにタイトルがありません',
   missing_prompt: '問題文がありません',
