@@ -43,6 +43,8 @@ Node.js 24 以上が必要です。理由は `ts-fsrs` 6 系が `engines.node >=
 | `npm run tauri build -- --bundles app` | Mac 用の `.app` を作る。Mac 上でのみ実行できる |
 | `scripts/check-public-safety.sh` | 公開してはいけない情報がコミットに入っていないか調べる |
 
+GitHub Actions には、検査とテストの `ci`（プルリクエストと手動実行）と、Mac 用 `.app` をビルドする `build-macos`（手動実行のみ）があります。
+
 `.app` は Mac 上でしかビルドできません。Tauri の公式手順（https://v2.tauri.app/distribute/macos-application-bundle/ ）が Mac での `tauri build` を前提にしているためです。Linux のクラウド環境では Linux 版の起動と `dev:web` で確認し、`.app` のビルドと最終確認は Mac で行います。
 
 ## 構成

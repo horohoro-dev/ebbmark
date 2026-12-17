@@ -98,6 +98,8 @@ npm run tauri build -- --bundles app
 
 `src-tauri/target/release/bundle/macos/ebbmark.app` ができます。
 
+Mac が手元にない場合は、GitHub Actions の `build-macos` ワークフロー（`.github/workflows/build-macos.yml`）を手動で実行すると、成果物 `ebbmark-macos.zip` に `.app` が入ります。
+
 コード署名と公証はしていません。自分の Mac でビルドした `.app` はそのまま開けます。インターネット経由で受け取った `.app` は、初回に開けない旨の警告が出ます。その場合は、システム設定の「プライバシーとセキュリティ」から開くことを許可してください。
 
 ## テストと検査
