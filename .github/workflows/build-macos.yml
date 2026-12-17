@@ -4,6 +4,9 @@ name: build-macos
 
 on:
   workflow_dispatch:
+  # 一時的: main に入る前の確認用。確認後に消す
+  push:
+    branches: [claude/practical-mayer-mbn3br]
 
 permissions:
   contents: read
@@ -25,6 +28,11 @@ jobs:
       - run: npm test
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: npm run tauri build -- --bundles app
+      - name: 署名を検証する（アドホック署名）
+        run: |
+          codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/ebbmark.app
+          codesign -dv src-tauri/target/release/bundle/macos/ebbmark.app 2>&1 | grep -E 'Signature|Identifier|Format'
+          lipo -archs src-tauri/target/release/bundle/macos/ebbmark.app/Contents/MacOS/ebbmark
       - name: .app を zip にまとめる
         run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/ebbmark.app ebbmark-macos.zip
       - uses: actions/upload-artifact@v7
