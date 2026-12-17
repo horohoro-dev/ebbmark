@@ -7,8 +7,7 @@ async function req(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const json = await res.json()
-  if (json.value?.error)
-    throw new Error(`${path}: ${json.value.error} ${json.value.message}`)
+  if (json.value?.error) throw new Error(`${path}: ${json.value.error} ${json.value.message}`)
   return json.value
 }
 const EL = 'element-6066-11e4-a52e-4f735466cecf'
