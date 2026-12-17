@@ -100,7 +100,16 @@ npm run tauri build -- --bundles app
 
 Mac が手元にない場合は、GitHub Actions の `build-macos` ワークフロー（`.github/workflows/build-macos.yml`）を手動で実行すると、成果物 `ebbmark-macos.zip` に `.app` が入ります。
 
-コード署名と公証はしていません。自分の Mac でビルドした `.app` はそのまま開けます。インターネット経由で受け取った `.app` は、初回に開けない旨の警告が出ます。その場合は、システム設定の「プライバシーとセキュリティ」から開くことを許可してください。
+`.app` には、開発者証明書を使わない簡易な署名（アドホック署名）だけを付けています。Apple の公証は受けていません。
+
+- 自分の Mac でビルドした `.app` は、そのまま開けます。
+- ダウンロードした `.app`（GitHub Actions の成果物など）は、初回に開けない旨の警告が出ます。システム設定の「プライバシーとセキュリティ」に出る「このまま開く」を押すか、次のコマンドでダウンロード時に付く印（quarantine 属性）を外してから開いてください。
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/ebbmark.app
+  ```
+
+- GitHub Actions の `build-macos` が作る `.app` は Apple Silicon（arm64）用です。
 
 ## テストと検査
 
