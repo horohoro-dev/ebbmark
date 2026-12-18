@@ -1,0 +1,38 @@
+# Mac 用の .app を macOS の環境でビルドし、成果物として保存する。手動実行のときだけ動く。
+# 非公開リポジトリでは、macOS の実行時間は Linux より多く数えられる点に注意する。
+name: build-macos
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npm run tauri build -- --bundles app
+      - name: 署名を検証する（アドホック署名）
+        run: |
+          codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/ebbmark.app
+          codesign -dv src-tauri/target/release/bundle/macos/ebbmark.app 2>&1 | grep -E 'Signature|Identifier|Format'
+          lipo -archs src-tauri/target/release/bundle/macos/ebbmark.app/Contents/MacOS/ebbmark
+      - name: .app を zip にまとめる
+        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/ebbmark.app ebbmark-macos.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ebbmark-macos
+          path: ebbmark-macos.zip

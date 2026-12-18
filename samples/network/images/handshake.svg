@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="200" viewBox="0 0 360 200" font-family="sans-serif" font-size="14">
+  <rect width="360" height="200" fill="#ffffff"/>
+  <line x1="60" y1="30" x2="60" y2="190" stroke="#333" stroke-width="2"/>
+  <line x1="300" y1="30" x2="300" y2="190" stroke="#333" stroke-width="2"/>
+  <text x="38" y="22">client</text>
+  <text x="280" y="22">server</text>
+  <line x1="60" y1="60" x2="300" y2="90" stroke="#1f6feb" stroke-width="2"/>
+  <text x="150" y="65">SYN</text>
+  <line x1="300" y1="110" x2="60" y2="140" stroke="#d1242f" stroke-width="2"/>
+  <text x="140" y="118">SYN+ACK</text>
+  <line x1="60" y1="160" x2="300" y2="185" stroke="#1a7f37" stroke-width="2"/>
+  <text x="155" y="165">ACK</text>
+</svg>
