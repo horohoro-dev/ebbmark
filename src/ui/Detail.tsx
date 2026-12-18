@@ -1,4 +1,4 @@
-/** 問題の詳細（閲覧のみ）。ここでは履歴も次回の出題日も変えない */
+/** 問題の詳細（閲覧のみ）。ここでは履歴も次回の出題日も変えない。「今日は出さない」の切り替えだけできる */
 
 import { GRADE_LABELS } from '../core/srs'
 import type { QuestionRow } from '../core/stats'
@@ -6,7 +6,15 @@ import { formatDateTime, formatRate, formatRelative } from './format'
 import { Markdown } from './Markdown'
 import { QuestionHeader } from './QuestionHeader'
 
-export function Detail({ row, onBack }: { row: QuestionRow; onBack: () => void }) {
+export function Detail({
+  row,
+  onBack,
+  onSnooze,
+}: {
+  row: QuestionRow
+  onBack: () => void
+  onSnooze: (on: boolean) => void
+}) {
   const q = row.question
   const now = new Date()
   return (
@@ -17,7 +25,30 @@ export function Detail({ row, onBack }: { row: QuestionRow; onBack: () => void }
         </button>
         <span className="hint">閲覧のみです。回答の記録と次回の出題日は変わりません。</span>
       </div>
-      <QuestionHeader id={row.id} title={row.title} file={row.file} line={row.line} />
+      <QuestionHeader
+        id={row.id}
+        title={row.title}
+        file={row.file}
+        line={row.line}
+        badge={row.snoozed ? '今日は出さない' : undefined}
+      />
+      {row.status === 'valid' && (
+        <div className="actions actions-left">
+          <button
+            type="button"
+            className="btn btn-small"
+            aria-pressed={row.snoozed}
+            onClick={() => onSnooze(!row.snoozed)}
+          >
+            {row.snoozed ? '「今日は出さない」を解除する' : '今日は出さない'}
+          </button>
+          <span className="hint">
+            {row.snoozed
+              ? '明日になると自動で出題に戻ります。'
+              : '明日まで出題しません。学習履歴と次回の出題日は変わりません。'}
+          </span>
+        </div>
+      )}
       <div className="stats">
         <div className="stat">
           <div className="stat-value">{row.answered}</div>

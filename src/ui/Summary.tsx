@@ -30,8 +30,23 @@ const STATUS_LABEL: Record<QuestionRow['status'], string> = {
   missing: '見つからない',
 }
 
-export function Summary({ rows, onOpen }: { rows: QuestionRow[]; onOpen: (id: string) => void }) {
-  const [filter, setFilter] = useState<RowFilter>({ text: '', status: 'all', maxRate: null })
+export function Summary({
+  rows,
+  initialStatus,
+  onOpen,
+  onSnooze,
+}: {
+  rows: QuestionRow[]
+  initialStatus?: RowFilter['status']
+  onOpen: (id: string) => void
+  /** 今日は出さない／その解除 */
+  onSnooze: (id: string, on: boolean) => void
+}) {
+  const [filter, setFilter] = useState<RowFilter>({
+    text: '',
+    status: initialStatus ?? 'all',
+    maxRate: null,
+  })
   const [sort, setSort] = useState<{ key: SortKey; ascending: boolean }>({
     key: 'id',
     ascending: true,
@@ -70,6 +85,7 @@ export function Summary({ rows, onOpen }: { rows: QuestionRow[]; onOpen: (id: st
           <option value="due">期限が来た問題</option>
           <option value="answered">回答済み</option>
           <option value="unanswered">未回答</option>
+          <option value="snoozed">今日は出さない</option>
           <option value="excluded">除外中（履歴あり）</option>
           <option value="missing">見つからない（履歴あり）</option>
         </select>
@@ -123,6 +139,7 @@ export function Summary({ rows, onOpen }: { rows: QuestionRow[]; onOpen: (id: st
                   {r.status !== 'valid' && (
                     <span className="badge badge-muted">{STATUS_LABEL[r.status]}</span>
                   )}
+                  {r.snoozed && <span className="badge badge-snoozed">今日は出さない</span>}
                   <div className="mono small muted">
                     {r.file && r.line ? locationLabel(r.file, r.line) : '—'}
                   </div>
@@ -135,7 +152,25 @@ export function Summary({ rows, onOpen }: { rows: QuestionRow[]; onOpen: (id: st
                 <td title={formatDateTime(r.dueAt)}>
                   {r.answered > 0 ? formatRelative(r.dueAt, now) : '未回答'}
                 </td>
-                <td>
+                <td className="row-actions">
+                  {r.status === 'valid' && (
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      aria-pressed={r.snoozed}
+                      title={
+                        r.snoozed
+                          ? '今日も出題するように戻します'
+                          : 'この問題を明日まで出しません。学習履歴と次回の出題日は変わりません'
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onSnooze(r.id, !r.snoozed)
+                      }}
+                    >
+                      {r.snoozed ? '解除' : '今日は出さない'}
+                    </button>
+                  )}
                   <CopyButton text={questionLocator(r)} label="コピー" />
                 </td>
               </tr>
