@@ -1,15 +1,17 @@
 //! ebbmark の Rust 側。ワークスペースの走査・読み取り・監視、画像の配信、
-//! 設定と学習履歴の保存を受け持つ。ワークスペースへは書き込まない。
+//! 設定と学習履歴の保存、ポモドーロタイマーの通知を受け持つ。ワークスペースへは書き込まない。
 
 mod appdata;
 mod workspace;
 
 use notify_debouncer_full::{new_debouncer, notify::RecursiveMode, DebounceEventResult};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::http::{header, Response, StatusCode};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_notification::NotificationExt;
 
 /// 画像を配信する独自 URI スキームの名前。フロントエンドの `imageUrl` と CSP と一致させる。
 const IMAGE_SCHEME: &str = "ebbimg";
@@ -30,6 +32,8 @@ struct OpenWorkspace {
 #[derive(Default)]
 struct AppState {
     workspace: Mutex<Option<OpenWorkspace>>,
+    /// 予約した通知の世代。予約や取り消しのたびに増やし、古い予約は送らない
+    notification_generation: Arc<AtomicU64>,
 }
 
 fn current_root(state: &AppState) -> Option<PathBuf> {
@@ -97,6 +101,34 @@ fn app_data_location(app: AppHandle) -> Result<String, String> {
     Ok(data_dir(&app)?.to_string_lossy().into_owned())
 }
 
+/// ポモドーロのフェーズの終わりに通知を出すよう予約する。前の予約は取り消す。
+///
+/// 画面（WebView）のタイマーは、ウィンドウが隠れていると遅れることがあるため、通知は Rust 側で待つ。
+#[tauri::command]
+fn schedule_notification(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    delay_ms: u64,
+    title: String,
+    body: String,
+) {
+    let generation = state.notification_generation.clone();
+    let mine = generation.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(delay_ms));
+        if generation.load(Ordering::SeqCst) != mine {
+            return;
+        }
+        let _ = app.notification().builder().title(title).body(body).show();
+    });
+}
+
+/// 予約した通知を取り消す（一時停止・スキップ・リセットのとき）。
+#[tauri::command]
+fn cancel_notification(state: State<'_, AppState>) {
+    state.notification_generation.fetch_add(1, Ordering::SeqCst);
+}
+
 fn image_response(app: &AppHandle, uri_path: &str) -> Response<Vec<u8>> {
     let not_found = |status: StatusCode| {
         Response::builder()
@@ -135,6 +167,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(AppState::default())
         .register_uri_scheme_protocol(IMAGE_SCHEME, |ctx, request| {
             image_response(ctx.app_handle(), request.uri().path())
@@ -144,7 +177,9 @@ pub fn run() {
             rescan_workspace,
             load_app_data,
             save_app_data,
-            app_data_location
+            app_data_location,
+            schedule_notification,
+            cancel_notification
         ])
         .run(tauri::generate_context!())
         .expect("ebbmark の起動に失敗しました");

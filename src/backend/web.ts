@@ -7,6 +7,8 @@ import type { AppDataName, Backend } from './types'
 
 const KEY = (name: AppDataName) => `ebbmark:${name}`
 
+let notificationTimer: ReturnType<typeof setTimeout> | undefined
+
 async function scan(): Promise<ScanResult> {
   const res = await fetch('/__mock/scan')
   if (!res.ok) throw new Error(`模擬バックエンドの走査に失敗しました: ${res.status}`)
@@ -40,5 +42,21 @@ export const webBackend: Backend = {
   },
   async copyText(text) {
     await navigator.clipboard.writeText(text)
+  },
+  async prepareNotifications() {
+    if (typeof Notification === 'undefined') return false
+    if (Notification.permission === 'granted') return true
+    return (await Notification.requestPermission()) === 'granted'
+  },
+  async scheduleNotification(delayMs, title, body) {
+    clearTimeout(notificationTimer)
+    notificationTimer = setTimeout(() => {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification(title, { body })
+      }
+    }, delayMs)
+  },
+  async cancelNotification() {
+    clearTimeout(notificationTimer)
   },
 }

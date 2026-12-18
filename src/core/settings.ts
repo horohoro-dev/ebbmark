@@ -1,6 +1,10 @@
-/** 設定。アプリのデータ領域の settings.json に保存する */
+import { DEFAULT_POMODORO, normalizePomodoro, type PomodoroSettings } from './pomodoro'
 import { parseSnoozed, type Snoozed } from './snooze'
 
+/**
+ * 設定。アプリのデータ領域の settings.json に保存する。
+ * 項目を足すときは、古い設定（項目がない）を読んだら既定値になるようにする。
+ */
 export interface Settings {
   version: 1
   /** ワークスペースの絶対パス。未選択なら null */
@@ -9,6 +13,8 @@ export interface Settings {
   newPerDay: number
   /** 今日は出さない問題（ID → 保留した日）。翌日には自動で解除される */
   snoozed: Snoozed
+  /** ポモドーロタイマーの設定 */
+  pomodoro: PomodoroSettings
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -16,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   workspacePath: null,
   newPerDay: 20,
   snoozed: {},
+  pomodoro: DEFAULT_POMODORO,
 }
 export const NEW_PER_DAY_MAX = 9999
 
@@ -37,6 +44,7 @@ export function parseSettings(json: string | null): Settings {
           ? clampNewPerDay(raw.newPerDay)
           : DEFAULT_SETTINGS.newPerDay,
       snoozed: parseSnoozed(raw.snoozed),
+      pomodoro: normalizePomodoro(raw.pomodoro),
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

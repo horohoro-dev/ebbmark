@@ -8,25 +8,32 @@ import {
   recordReview,
   serializeHistory,
 } from '../core/history'
+import { PHASE_LABEL, type PomodoroSettings, remainingMs } from '../core/pomodoro'
 import { queueStatus } from '../core/queue'
 import { clampNewPerDay, DEFAULT_SETTINGS, parseSettings, type Settings } from '../core/settings'
 import { activeSnoozed, snooze, unsnooze } from '../core/snooze'
 import { createSrs, type Grade, type Srs } from '../core/srs'
 import { buildRows, type RowFilter } from '../core/stats'
+import { dailyStudyMs, dayKey } from '../core/studytime'
 import type { LoadedWorkspace } from '../core/types'
 import { buildWorkspace } from '../core/workspace'
+import { Calendar } from './Calendar'
 import { BackendContext } from './context'
 import { Detail } from './Detail'
 import { Excluded } from './Excluded'
-import { formatDateTime } from './format'
+import { formatClock, formatDateTime, formatDuration } from './format'
+import { Pomodoro } from './Pomodoro'
 import { type RecordInput, Study } from './Study'
 import { Summary } from './Summary'
+import { usePomodoro } from './usePomodoro'
 
 type View =
   | { name: 'home' }
   | { name: 'study'; session: number }
   | { name: 'summary'; status?: RowFilter['status'] }
-  | { name: 'detail'; id: string }
+  | { name: 'detail'; id: string; from: 'summary' | 'calendar' }
+  | { name: 'timer' }
+  | { name: 'calendar' }
   | { name: 'excluded' }
   | { name: 'settings' }
 
@@ -45,6 +52,7 @@ export function App({ backend }: { backend: Backend }) {
   const [view, setView] = useState<View>({ name: 'home' })
   const [dataLocation, setDataLocation] = useState('')
   const saveChain = useRef<Promise<void>>(Promise.resolve())
+  const pomodoro = usePomodoro(backend, settings.pomodoro)
 
   const loadScan = useCallback(
     async (open: () => Promise<Parameters<typeof buildWorkspace>[0]>) => {
@@ -154,6 +162,9 @@ export function App({ backend }: { backend: Backend }) {
     [srs, historyError, commitHistory],
   )
 
+  const savePomodoro = (pomodoroSettings: PomodoroSettings) =>
+    saveSettings({ ...settings, pomodoro: pomodoroSettings })
+
   /** 今日は出さない／その解除。学習履歴と FSRS のカード状態は変えない。今日保留中の ID を返す */
   const setSnoozed = useCallback(
     (id: string, on: boolean): Set<string> => {
@@ -182,9 +193,24 @@ export function App({ backend }: { backend: Backend }) {
       workspace ? buildRows(workspace.questions, workspace.excluded, history, snoozedIds) : [],
     [workspace, history, snoozedKey],
   )
-  const status = workspace
-    ? queueStatus(workspace.questions, history, new Date(), settings.newPerDay, snoozedIds)
-    : null
+  const todayStudyMs =
+    dailyStudyMs(pomodoro.studyTime.segments).get(dayKey(new Date(pomodoro.now))) ?? 0
+  // タイマーの表示のため毎秒描画し直すので、出題の状況は分が変わったときだけ数え直す
+  const minute = Math.floor(pomodoro.now / 60_000)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: snoozedKey が snoozedIds の中身を表す
+  const status = useMemo(
+    () =>
+      workspace
+        ? queueStatus(
+            workspace.questions,
+            history,
+            new Date(minute * 60_000),
+            settings.newPerDay,
+            snoozedIds,
+          )
+        : null,
+    [workspace, history, settings.newPerDay, minute, snoozedKey],
+  )
 
   if (loading) {
     return <div className="loading">読み込み中…</div>
@@ -194,6 +220,8 @@ export function App({ backend }: { backend: Backend }) {
     { view: { name: 'home' }, label: 'ホーム' },
     { view: { name: 'study', session: Date.now() }, label: '学習' },
     { view: { name: 'summary' }, label: 'サマリー' },
+    { view: { name: 'calendar' }, label: 'カレンダー' },
+    { view: { name: 'timer' }, label: 'タイマー' },
     {
       view: { name: 'excluded' },
       label: `除外一覧${workspace ? `（${workspace.excluded.length}）` : ''}`,
@@ -210,14 +238,30 @@ export function App({ backend }: { backend: Backend }) {
             <button
               key={n.view.name}
               type="button"
-              className={`nav-item ${view.name === n.view.name || (view.name === 'detail' && n.view.name === 'summary') ? 'active' : ''}`}
-              disabled={!workspace && n.view.name !== 'home' && n.view.name !== 'settings'}
+              className={`nav-item ${view.name === n.view.name || (view.name === 'detail' && n.view.name === view.from) ? 'active' : ''}`}
+              disabled={
+                !workspace && !['home', 'settings', 'timer', 'calendar'].includes(n.view.name)
+              }
               onClick={() => setView(n.view)}
             >
               {n.label}
             </button>
           ))}
           {backend.kind === 'web' && <span className="badge badge-muted">dev:web</span>}
+          {pomodoro.timer.status !== 'idle' && view.name !== 'timer' && (
+            <button
+              type="button"
+              className={`nav-timer nav-timer-${pomodoro.timer.phase}`}
+              onClick={() => setView({ name: 'timer' })}
+              title="タイマーを開く"
+            >
+              {PHASE_LABEL[pomodoro.timer.phase]}
+              {pomodoro.timer.status === 'paused' ? '（一時停止）' : ''}{' '}
+              <span className="mono">
+                {formatClock(remainingMs(pomodoro.timer, settings.pomodoro, pomodoro.now))}
+              </span>
+            </button>
+          )}
         </nav>
 
         {historyError && (
@@ -230,6 +274,16 @@ export function App({ backend }: { backend: Backend }) {
           </div>
         )}
         {saveError && <div className="banner banner-error">{saveError}</div>}
+        {pomodoro.loadError && (
+          <div className="banner banner-error">
+            学習時間の記録を読み込めませんでした。既存の記録を守るため、学習時間を保存していません。
+            <br />
+            {pomodoro.loadError}
+            <br />
+            データ領域: <span className="mono">{dataLocation}</span>
+          </div>
+        )}
+        {pomodoro.saveError && <div className="banner banner-error">{pomodoro.saveError}</div>}
         {workspaceError && (
           <div className="banner banner-error">ワークスペースを開けません: {workspaceError}</div>
         )}
@@ -266,6 +320,14 @@ export function App({ backend }: { backend: Backend }) {
                     >
                       <div className="stat-value">{workspace.excluded.length}</div>
                       <div className="stat-label">除外した問題</div>
+                    </button>
+                    <button
+                      type="button"
+                      className="stat stat-link"
+                      onClick={() => setView({ name: 'calendar' })}
+                    >
+                      <div className="stat-value">{formatDuration(todayStudyMs)}</div>
+                      <div className="stat-label">今日の学習時間</div>
                     </button>
                   </div>
                   {status.snoozed > 0 && (
@@ -320,7 +382,7 @@ export function App({ backend }: { backend: Backend }) {
               key={view.status ?? 'all'}
               rows={rows}
               initialStatus={view.status}
-              onOpen={(id) => setView({ name: 'detail', id })}
+              onOpen={(id) => setView({ name: 'detail', id, from: 'summary' })}
               onSnooze={setSnoozed}
             />
           )}
@@ -331,13 +393,48 @@ export function App({ backend }: { backend: Backend }) {
               return row ? (
                 <Detail
                   row={row}
-                  onBack={() => setView({ name: 'summary' })}
+                  onBack={() =>
+                    setView(view.from === 'calendar' ? { name: 'calendar' } : { name: 'summary' })
+                  }
+                  backLabel={view.from === 'calendar' ? 'カレンダーへ戻る' : 'サマリーへ戻る'}
                   onSnooze={(on) => setSnoozed(row.id, on)}
                 />
               ) : (
-                <section className="panel">この問題は見つかりません。</section>
+                <section className="panel">
+                  この問題は見つかりません。
+                  <div className="actions actions-left">
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        setView(
+                          view.from === 'calendar' ? { name: 'calendar' } : { name: 'summary' },
+                        )
+                      }
+                    >
+                      戻る
+                    </button>
+                  </div>
+                </section>
               )
             })()}
+
+          {view.name === 'timer' && (
+            <Pomodoro
+              pomodoro={pomodoro}
+              settings={settings.pomodoro}
+              onChangeSettings={savePomodoro}
+            />
+          )}
+
+          {view.name === 'calendar' && (
+            <Calendar
+              studyTime={pomodoro.studyTime}
+              history={history}
+              rows={rows}
+              onOpen={(id) => setView({ name: 'detail', id, from: 'calendar' })}
+            />
+          )}
 
           {view.name === 'excluded' && workspace && <Excluded excluded={workspace.excluded} />}
 
