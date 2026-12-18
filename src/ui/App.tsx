@@ -10,8 +10,9 @@ import {
 } from '../core/history'
 import { queueStatus } from '../core/queue'
 import { clampNewPerDay, DEFAULT_SETTINGS, parseSettings, type Settings } from '../core/settings'
+import { activeSnoozed, snooze, unsnooze } from '../core/snooze'
 import { createSrs, type Grade, type Srs } from '../core/srs'
-import { buildRows } from '../core/stats'
+import { buildRows, type RowFilter } from '../core/stats'
 import type { LoadedWorkspace } from '../core/types'
 import { buildWorkspace } from '../core/workspace'
 import { BackendContext } from './context'
@@ -24,13 +25,14 @@ import { Summary } from './Summary'
 type View =
   | { name: 'home' }
   | { name: 'study'; session: number }
-  | { name: 'summary' }
+  | { name: 'summary'; status?: RowFilter['status'] }
   | { name: 'detail'; id: string }
   | { name: 'excluded' }
   | { name: 'settings' }
 
 export function App({ backend }: { backend: Backend }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const settingsRef = useRef<Settings>(DEFAULT_SETTINGS)
   const [history, setHistory] = useState<HistoryData>(emptyHistory())
   const historyRef = useRef<HistoryData>(emptyHistory())
   /** 履歴を読めなかったときの理由。この間は回答を記録せず、既存のファイルを上書きしない */
@@ -67,6 +69,7 @@ export function App({ backend }: { backend: Backend }) {
         backend.appDataLocation().catch(() => ''),
       ])
       if (cancelled) return
+      settingsRef.current = s
       setSettings(s)
       setSrs(srsInstance)
       setDataLocation(location)
@@ -108,6 +111,7 @@ export function App({ backend }: { backend: Backend }) {
 
   const saveSettings = useCallback(
     (next: Settings) => {
+      settingsRef.current = next
       setSettings(next)
       backend
         .saveAppData('settings', JSON.stringify(next, null, 2))
@@ -150,19 +154,36 @@ export function App({ backend }: { backend: Backend }) {
     [srs, historyError, commitHistory],
   )
 
+  /** 今日は出さない／その解除。学習履歴と FSRS のカード状態は変えない。今日保留中の ID を返す */
+  const setSnoozed = useCallback(
+    (id: string, on: boolean): Set<string> => {
+      const now = new Date()
+      const current = settingsRef.current
+      const snoozed = on ? snooze(current.snoozed, id, now) : unsnooze(current.snoozed, id, now)
+      saveSettings({ ...current, snoozed })
+      return activeSnoozed(snoozed, now)
+    },
+    [saveSettings],
+  )
+
   const chooseFolder = async () => {
     const path = await backend.pickFolder()
     if (!path) return
-    saveSettings({ ...settings, workspacePath: path })
+    saveSettings({ ...settingsRef.current, workspacePath: path })
     await loadScan(() => backend.openWorkspace(path))
   }
 
+  // 日付が変わると保留が解けるので、描画のたびに今日の分を求める
+  const snoozedIds = activeSnoozed(settings.snoozed, new Date())
+  const snoozedKey = [...snoozedIds].sort().join('\n')
+  // biome-ignore lint/correctness/useExhaustiveDependencies: snoozedKey が snoozedIds の中身を表す
   const rows = useMemo(
-    () => (workspace ? buildRows(workspace.questions, workspace.excluded, history) : []),
-    [workspace, history],
+    () =>
+      workspace ? buildRows(workspace.questions, workspace.excluded, history, snoozedIds) : [],
+    [workspace, history, snoozedKey],
   )
   const status = workspace
-    ? queueStatus(workspace.questions, history, new Date(), settings.newPerDay)
+    ? queueStatus(workspace.questions, history, new Date(), settings.newPerDay, snoozedIds)
     : null
 
   if (loading) {
@@ -247,6 +268,18 @@ export function App({ backend }: { backend: Backend }) {
                       <div className="stat-label">除外した問題</div>
                     </button>
                   </div>
+                  {status.snoozed > 0 && (
+                    <p className="hint">
+                      今日は出さない問題が {status.snoozed} 問あります。明日になると自動で戻ります。
+                      <button
+                        type="button"
+                        className="btn btn-small"
+                        onClick={() => setView({ name: 'summary', status: 'snoozed' })}
+                      >
+                        サマリーで確認・解除する
+                      </button>
+                    </p>
+                  )}
                   {status.due.length === 0 && status.newRemaining === 0 && (
                     <p className="hint">
                       今出せる問題はありません。
@@ -273,6 +306,8 @@ export function App({ backend }: { backend: Backend }) {
               questions={workspace.questions}
               history={history}
               newPerDay={settings.newPerDay}
+              snoozed={snoozedIds}
+              onSnooze={(id) => setSnoozed(id, true)}
               canRecord={canRecord}
               onRecord={onRecord}
               onAmend={onAmend}
@@ -281,14 +316,24 @@ export function App({ backend }: { backend: Backend }) {
           )}
 
           {view.name === 'summary' && (
-            <Summary rows={rows} onOpen={(id) => setView({ name: 'detail', id })} />
+            <Summary
+              key={view.status ?? 'all'}
+              rows={rows}
+              initialStatus={view.status}
+              onOpen={(id) => setView({ name: 'detail', id })}
+              onSnooze={setSnoozed}
+            />
           )}
 
           {view.name === 'detail' &&
             (() => {
               const row = rows.find((r) => r.id === view.id)
               return row ? (
-                <Detail row={row} onBack={() => setView({ name: 'summary' })} />
+                <Detail
+                  row={row}
+                  onBack={() => setView({ name: 'summary' })}
+                  onSnooze={(on) => setSnoozed(row.id, on)}
+                />
               ) : (
                 <section className="panel">この問題は見つかりません。</section>
               )

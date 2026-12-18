@@ -34,6 +34,8 @@ export interface QueueStatus {
   newRemaining: number
   /** 期限がまだ来ていない問題のうち、最も早い次回の出題日時 */
   nextDueAt: Date | null
+  /** 今日は出さない（保留中の）問題の数 */
+  snoozed: number
 }
 
 export function queueStatus(
@@ -41,11 +43,18 @@ export function queueStatus(
   history: HistoryData,
   now: Date,
   newPerDay: number,
+  /** 今日は出さない問題の ID。期限や新しい問題の上限に関係なく出題しない */
+  snoozed: ReadonlySet<string> = new Set(),
 ): QueueStatus {
   const due: Question[] = []
   const fresh: Question[] = []
   let nextDueAt: Date | null = null
+  let snoozedCount = 0
   for (const q of questions) {
+    if (snoozed.has(q.id)) {
+      snoozedCount++
+      continue
+    }
     const h = history.cards[q.id]
     if (!h || h.reviews.length === 0) {
       fresh.push(q)
@@ -59,7 +68,7 @@ export function queueStatus(
     0,
     Math.min(fresh.length, newPerDay - newIntroducedToday(history, now)),
   )
-  return { due, fresh, newRemaining, nextDueAt }
+  return { due, fresh, newRemaining, nextDueAt, snoozed: snoozedCount }
 }
 
 export type NextPick =
@@ -76,8 +85,9 @@ export function pickNext(
   newPerDay: number,
   rng: Rng,
   avoidId?: string,
+  snoozed: ReadonlySet<string> = new Set(),
 ): NextPick {
-  const status = queueStatus(questions, history, now, newPerDay)
+  const status = queueStatus(questions, history, now, newPerDay, snoozed)
   const choose = (list: Question[]) => {
     const others = list.filter((q) => q.id !== avoidId)
     return pickRandom(others.length > 0 ? others : list, rng)

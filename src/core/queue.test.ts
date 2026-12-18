@@ -94,6 +94,20 @@ describe('出題順', () => {
     })
   })
 
+  it('今日は出さない問題は、期限が来ていても新しい問題でも出さない', () => {
+    let h = emptyHistory()
+    h = answered(h, 'old', longAgo) // 期限切れ
+    const qs = [q('old'), q('new')]
+    const hidden = new Set(['old', 'new'])
+    const status = queueStatus(qs, h, today, 20, hidden)
+    expect(status).toMatchObject({ due: [], fresh: [], newRemaining: 0, snoozed: 2 })
+    expect(pickNext(qs, h, today, 20, seededRng(1), undefined, hidden).question).toBeNull()
+    expect(pickNext(qs, h, today, 20, seededRng(1), undefined, new Set(['old']))).toMatchObject({
+      reason: 'new',
+      question: { id: 'new' },
+    })
+  })
+
   it('dayKey は端末の時刻の日付', () => {
     expect(dayKey(new Date(2026, 0, 2, 0, 5))).toBe('2026-01-02')
     expect(dayKey(new Date(2026, 0, 1, 23, 55))).toBe('2026-01-01')

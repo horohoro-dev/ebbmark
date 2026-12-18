@@ -21,6 +21,8 @@ export interface QuestionRow {
   lastAnsweredAt: Date | null
   /** 次回の出題日時。未回答なら null */
   dueAt: Date | null
+  /** 今日は出さない（保留中） */
+  snoozed: boolean
   reviews: ReviewEntry[]
 }
 
@@ -37,6 +39,8 @@ export function buildRows(
   questions: readonly Question[],
   excluded: readonly ExcludedQuestion[],
   history: HistoryData,
+  /** 今日は出さない問題の ID */
+  snoozed: ReadonlySet<string> = new Set(),
 ): QuestionRow[] {
   const rows: QuestionRow[] = []
   const seen = new Set<string>()
@@ -57,6 +61,7 @@ export function buildRows(
       rate: reviews.length > 0 ? correct / reviews.length : null,
       lastAnsweredAt: last ? new Date(last.at) : null,
       dueAt: h && reviews.length > 0 ? new Date(h.card.dueAt) : null,
+      snoozed: snoozed.has(id),
       reviews,
     }
   }
@@ -109,7 +114,7 @@ export type SortKey =
 export interface RowFilter {
   /** ID・タイトル・ファイル名の部分一致（大文字小文字を区別しない） */
   text?: string
-  status?: 'all' | 'unanswered' | 'due' | 'answered' | 'excluded' | 'missing'
+  status?: 'all' | 'unanswered' | 'due' | 'answered' | 'snoozed' | 'excluded' | 'missing'
   /** 正解率がこの値以下（0〜1）の問題だけ。未回答は含めない */
   maxRate?: number | null
 }
@@ -134,6 +139,9 @@ export function filterRows(
         break
       case 'answered':
         if (r.answered === 0) return false
+        break
+      case 'snoozed':
+        if (!r.snoozed) return false
         break
       case 'excluded':
         if (r.status !== 'excluded') return false
