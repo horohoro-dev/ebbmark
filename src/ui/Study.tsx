@@ -4,6 +4,8 @@
  *   正解したときは、次へ進む前に限り「難しかった」（Hard）「簡単だった」（Easy）へ変更できる
  * - 1問1答: 答えを見たあとに4つの評価から選んだ時点で記録し、次の問題へ進む。
  *   評価を選ぶ前なら、答えをいったん隠して、もう一度見られる（声に出して言えるかの確認用）
+ * - 「今日はもう出さない」: その問題を翌日まで出題から外し、次の問題へ進む。
+ *   まだ記録していない回答は記録しない。学習履歴と次回の出題日は変えない
  */
 import { useCallback, useEffect, useState } from 'react'
 import { gradeChoices, shuffleChoiceOrder } from '../core/choices'
@@ -40,6 +42,8 @@ export function Study({
   questions,
   history,
   newPerDay,
+  snoozed,
+  onSnooze,
   canRecord,
   onRecord,
   onAmend,
@@ -48,6 +52,10 @@ export function Study({
   questions: Question[]
   history: HistoryData
   newPerDay: number
+  /** 今日は出さない問題の ID */
+  snoozed: ReadonlySet<string>
+  /** 今日は出さない問題に加え、更新後の保留中の ID を返す */
+  onSnooze: (id: string) => ReadonlySet<string>
   canRecord: boolean
   /** 記録して、更新後の履歴を返す。記録できなければ null */
   onRecord: (input: RecordInput) => HistoryData | null
@@ -60,7 +68,7 @@ export function Study({
   const [started, setStarted] = useState(false)
 
   const next = useCallback(
-    (avoidId?: string, latest?: HistoryData) => {
+    (avoidId?: string, latest?: HistoryData, latestSnoozed?: ReadonlySet<string>) => {
       const pick = pickNext(
         questions,
         latest ?? history,
@@ -68,6 +76,7 @@ export function Study({
         newPerDay,
         defaultRng,
         avoidId,
+        latestSnoozed ?? snoozed,
       )
       if (pick.question === null) {
         setCurrent(null)
@@ -82,7 +91,7 @@ export function Study({
       })
       setPhase({ name: 'asking', selected: [] })
     },
-    [questions, history, newPerDay],
+    [questions, history, newPerDay, snoozed],
   )
 
   // 最初の1問を選ぶ（以降は「次へ」で選ぶ）
@@ -93,10 +102,11 @@ export function Study({
     }
   }, [started, next])
 
-  const status = queueStatus(questions, history, new Date(), newPerDay)
+  const status = queueStatus(questions, history, new Date(), newPerDay, snoozed)
   const counter = (
     <div className="study-counter">
       復習 {status.due.length} 問 / 新しい問題 あと {status.newRemaining} 問
+      {status.snoozed > 0 && ` / 今日は出さない ${status.snoozed} 問`}
     </div>
   )
 
@@ -142,6 +152,16 @@ export function Study({
         line={q.line}
         badge={current.reason === 'due' ? '復習' : '新しい問題'}
       />
+      <div className="actions actions-left snooze-bar">
+        <button
+          type="button"
+          className="btn btn-small"
+          title="この問題を明日まで出しません。学習履歴と次回の出題日は変わりません。サマリーから解除できます"
+          onClick={() => next(q.id, undefined, onSnooze(q.id))}
+        >
+          今日はもう出さない
+        </button>
+      </div>
       <Markdown source={q.prompt} file={q.file} />
 
       {q.kind === 'self' ? (

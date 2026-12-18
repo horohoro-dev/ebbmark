@@ -130,9 +130,11 @@ async function main() {
     assert.ok(hist2.cards['net-003'])
 
     step('ID と場所をコピーできる')
-    await d.click((await d.findAll('tr.row-link button'))[0])
+    // 行には「今日は出さない」のボタンもあるので、コピーのボタンを文字で選ぶ
+    const copyButton = `(//tr[contains(@class, 'row-link')])[1]//button[normalize-space(.)='コピー' or normalize-space(.)='コピーしました']`
+    await d.click(await d.xpath(copyButton))
     await sleep(200)
-    assert.equal(await d.text((await d.findAll('tr.row-link button'))[0]), 'コピーしました')
+    assert.equal(await d.text(await d.xpath(copyButton)), 'コピーしました')
     step('ポモドーロの作業時間を study_time.json に保存し、一時停止中は数えない')
     await d.clickButton('タイマー')
     await waitFor(d, '.timer-clock')

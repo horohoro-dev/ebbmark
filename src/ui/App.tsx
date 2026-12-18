@@ -11,8 +11,9 @@ import {
 import { PHASE_LABEL, type PomodoroSettings, remainingMs } from '../core/pomodoro'
 import { queueStatus } from '../core/queue'
 import { clampNewPerDay, DEFAULT_SETTINGS, parseSettings, type Settings } from '../core/settings'
+import { activeSnoozed, snooze, unsnooze } from '../core/snooze'
 import { createSrs, type Grade, type Srs } from '../core/srs'
-import { buildRows } from '../core/stats'
+import { buildRows, type RowFilter } from '../core/stats'
 import { dailyStudyMs, dayKey } from '../core/studytime'
 import type { LoadedWorkspace } from '../core/types'
 import { buildWorkspace } from '../core/workspace'
@@ -29,7 +30,7 @@ import { usePomodoro } from './usePomodoro'
 type View =
   | { name: 'home' }
   | { name: 'study'; session: number }
-  | { name: 'summary' }
+  | { name: 'summary'; status?: RowFilter['status'] }
   | { name: 'detail'; id: string; from: 'summary' | 'calendar' }
   | { name: 'timer' }
   | { name: 'calendar' }
@@ -38,6 +39,7 @@ type View =
 
 export function App({ backend }: { backend: Backend }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const settingsRef = useRef<Settings>(DEFAULT_SETTINGS)
   const [history, setHistory] = useState<HistoryData>(emptyHistory())
   const historyRef = useRef<HistoryData>(emptyHistory())
   /** 履歴を読めなかったときの理由。この間は回答を記録せず、既存のファイルを上書きしない */
@@ -75,6 +77,7 @@ export function App({ backend }: { backend: Backend }) {
         backend.appDataLocation().catch(() => ''),
       ])
       if (cancelled) return
+      settingsRef.current = s
       setSettings(s)
       setSrs(srsInstance)
       setDataLocation(location)
@@ -116,6 +119,7 @@ export function App({ backend }: { backend: Backend }) {
 
   const saveSettings = useCallback(
     (next: Settings) => {
+      settingsRef.current = next
       setSettings(next)
       backend
         .saveAppData('settings', JSON.stringify(next, null, 2))
@@ -161,27 +165,51 @@ export function App({ backend }: { backend: Backend }) {
   const savePomodoro = (pomodoroSettings: PomodoroSettings) =>
     saveSettings({ ...settings, pomodoro: pomodoroSettings })
 
+  /** 今日は出さない／その解除。学習履歴と FSRS のカード状態は変えない。今日保留中の ID を返す */
+  const setSnoozed = useCallback(
+    (id: string, on: boolean): Set<string> => {
+      const now = new Date()
+      const current = settingsRef.current
+      const snoozed = on ? snooze(current.snoozed, id, now) : unsnooze(current.snoozed, id, now)
+      saveSettings({ ...current, snoozed })
+      return activeSnoozed(snoozed, now)
+    },
+    [saveSettings],
+  )
+
   const chooseFolder = async () => {
     const path = await backend.pickFolder()
     if (!path) return
-    saveSettings({ ...settings, workspacePath: path })
+    saveSettings({ ...settingsRef.current, workspacePath: path })
     await loadScan(() => backend.openWorkspace(path))
   }
 
+  // 日付が変わると保留が解けるので、描画のたびに今日の分を求める
+  const snoozedIds = activeSnoozed(settings.snoozed, new Date())
+  const snoozedKey = [...snoozedIds].sort().join('\n')
+  // biome-ignore lint/correctness/useExhaustiveDependencies: snoozedKey が snoozedIds の中身を表す
   const rows = useMemo(
-    () => (workspace ? buildRows(workspace.questions, workspace.excluded, history) : []),
-    [workspace, history],
+    () =>
+      workspace ? buildRows(workspace.questions, workspace.excluded, history, snoozedIds) : [],
+    [workspace, history, snoozedKey],
   )
   const todayStudyMs =
     dailyStudyMs(pomodoro.studyTime.segments).get(dayKey(new Date(pomodoro.now))) ?? 0
   // タイマーの表示のため毎秒描画し直すので、出題の状況は分が変わったときだけ数え直す
   const minute = Math.floor(pomodoro.now / 60_000)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: snoozedKey が snoozedIds の中身を表す
   const status = useMemo(
     () =>
       workspace
-        ? queueStatus(workspace.questions, history, new Date(minute * 60_000), settings.newPerDay)
+        ? queueStatus(
+            workspace.questions,
+            history,
+            new Date(minute * 60_000),
+            settings.newPerDay,
+            snoozedIds,
+          )
         : null,
-    [workspace, history, settings.newPerDay, minute],
+    [workspace, history, settings.newPerDay, minute, snoozedKey],
   )
 
   if (loading) {
@@ -302,6 +330,18 @@ export function App({ backend }: { backend: Backend }) {
                       <div className="stat-label">今日の学習時間</div>
                     </button>
                   </div>
+                  {status.snoozed > 0 && (
+                    <p className="hint">
+                      今日は出さない問題が {status.snoozed} 問あります。明日になると自動で戻ります。
+                      <button
+                        type="button"
+                        className="btn btn-small"
+                        onClick={() => setView({ name: 'summary', status: 'snoozed' })}
+                      >
+                        サマリーで確認・解除する
+                      </button>
+                    </p>
+                  )}
                   {status.due.length === 0 && status.newRemaining === 0 && (
                     <p className="hint">
                       今出せる問題はありません。
@@ -328,6 +368,8 @@ export function App({ backend }: { backend: Backend }) {
               questions={workspace.questions}
               history={history}
               newPerDay={settings.newPerDay}
+              snoozed={snoozedIds}
+              onSnooze={(id) => setSnoozed(id, true)}
               canRecord={canRecord}
               onRecord={onRecord}
               onAmend={onAmend}
@@ -337,8 +379,11 @@ export function App({ backend }: { backend: Backend }) {
 
           {view.name === 'summary' && (
             <Summary
+              key={view.status ?? 'all'}
               rows={rows}
+              initialStatus={view.status}
               onOpen={(id) => setView({ name: 'detail', id, from: 'summary' })}
+              onSnooze={setSnoozed}
             />
           )}
 
@@ -352,6 +397,7 @@ export function App({ backend }: { backend: Backend }) {
                     setView(view.from === 'calendar' ? { name: 'calendar' } : { name: 'summary' })
                   }
                   backLabel={view.from === 'calendar' ? 'カレンダーへ戻る' : 'サマリーへ戻る'}
+                  onSnooze={(on) => setSnoozed(row.id, on)}
                 />
               ) : (
                 <section className="panel">

@@ -109,6 +109,15 @@ describe('集計', () => {
     ])
   })
 
+  it('今日は出さない問題に印を付け、その問題だけに絞り込める', () => {
+    const rows = buildRows([q('a'), q('b')], [], emptyHistory(), new Set(['b']))
+    expect(rows.map((r) => [r.id, r.snoozed])).toEqual([
+      ['a', false],
+      ['b', true],
+    ])
+    expect(filterRows(rows, { status: 'snoozed' }, now).map((r) => r.id)).toEqual(['b'])
+  })
+
   it('集計は履歴を変更しない', () => {
     const { h } = setup()
     const before = JSON.stringify(h)
