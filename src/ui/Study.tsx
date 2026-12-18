@@ -2,7 +2,8 @@
  * 出題と回答の画面。
  * - 選択問題: 回答した時点で、正解なら Good、不正解なら Again として記録する。
  *   正解したときは、次へ進む前に限り「難しかった」（Hard）「簡単だった」（Easy）へ変更できる
- * - 1問1答: 答えを見たあとに4つの評価から選んだ時点で記録し、次の問題へ進む
+ * - 1問1答: 答えを見たあとに4つの評価から選んだ時点で記録し、次の問題へ進む。
+ *   評価を選ぶ前なら、答えをいったん隠して、もう一度見られる（声に出して言えるかの確認用）
  */
 import { useCallback, useEffect, useState } from 'react'
 import { gradeChoices, shuffleChoiceOrder } from '../core/choices'
@@ -32,7 +33,7 @@ interface Current {
 
 type Phase =
   | { name: 'asking'; selected: number[] }
-  | { name: 'revealed' }
+  | { name: 'revealed'; hidden: boolean }
   | { name: 'answered'; selected: number[]; correct: boolean; grade: Grade }
 
 export function Study({
@@ -148,7 +149,10 @@ export function Study({
           question={q}
           phase={phase}
           canRecord={canRecord}
-          onReveal={() => setPhase({ name: 'revealed' })}
+          onReveal={() => setPhase({ name: 'revealed', hidden: false })}
+          onToggleHidden={() =>
+            setPhase((p) => (p.name === 'revealed' ? { ...p, hidden: !p.hidden } : p))
+          }
           onGrade={(grade) => {
             const updated = record({ grade, correct: grade !== GRADE.again, mode: 'self' })
             next(q.id, updated ?? undefined)
@@ -200,12 +204,14 @@ function SelfAnswer({
   phase,
   canRecord,
   onReveal,
+  onToggleHidden,
   onGrade,
 }: {
   question: Question
   phase: Phase
   canRecord: boolean
   onReveal: () => void
+  onToggleHidden: () => void
   onGrade: (grade: Grade) => void
 }) {
   if (phase.name === 'asking') {
@@ -217,18 +223,30 @@ function SelfAnswer({
       </div>
     )
   }
+  const hidden = phase.name === 'revealed' && phase.hidden
   return (
     <>
-      <div className="answer-block">
-        <h3>答え</h3>
-        <Markdown source={question.answer ?? ''} file={question.file} />
-      </div>
-      {question.explanation && (
-        <div className="answer-block">
-          <h3>解説</h3>
-          <Markdown source={question.explanation} file={question.file} />
-        </div>
+      {hidden ? (
+        <p className="hint">答えを隠しています。声に出して答えてから、もう一度確かめられます。</p>
+      ) : (
+        <>
+          <div className="answer-block">
+            <h3>答え</h3>
+            <Markdown source={question.answer ?? ''} file={question.file} />
+          </div>
+          {question.explanation && (
+            <div className="answer-block">
+              <h3>解説</h3>
+              <Markdown source={question.explanation} file={question.file} />
+            </div>
+          )}
+        </>
       )}
+      <div className="actions">
+        <button type="button" className="btn" aria-pressed={hidden} onClick={onToggleHidden}>
+          {hidden ? 'もう一度答えを見る' : '答えを隠す'}
+        </button>
+      </div>
       <p className="hint">
         思い出せたかどうかを選ぶと、次の問題へ進みます。「もう一度」は不正解として数えます。
       </p>
