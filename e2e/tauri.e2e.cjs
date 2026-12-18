@@ -27,9 +27,9 @@ async function waitFor(d, css, timeoutMs = 10000) {
 }
 
 async function statValues(d) {
-  return d.exec(
-    `return [...document.querySelectorAll('.stats .stat-value')].map((e) => e.textContent)`,
-  )
+  return d
+    .exec(`return [...document.querySelectorAll('.stats .stat-value')].map((e) => e.textContent)`)
+    .then((values) => values.slice(0, 4))
 }
 
 async function main() {
@@ -133,6 +133,24 @@ async function main() {
     await d.click((await d.findAll('tr.row-link button'))[0])
     await sleep(200)
     assert.equal(await d.text((await d.findAll('tr.row-link button'))[0]), 'コピーしました')
+    step('ポモドーロの作業時間を study_time.json に保存し、一時停止中は数えない')
+    await d.clickButton('タイマー')
+    await waitFor(d, '.timer-clock')
+    await d.clickButton('開始')
+    await sleep(2500)
+    await d.clickButton('一時停止')
+    await sleep(1500)
+    const st = JSON.parse(fs.readFileSync(path.join(DATA, 'study_time.json'), 'utf8'))
+    assert.equal(st.segments.length, 1)
+    const ms = Date.parse(st.segments[0].end) - Date.parse(st.segments[0].start)
+    assert.ok(ms >= 2000 && ms < 4000, `作業区間の長さ: ${ms}`)
+    assert.equal(st.timer.status, 'paused')
+
+    step('カレンダーで今日の回答数を確認でき、ナビに一時停止中のタイマーが出る')
+    await d.clickButton('カレンダー')
+    await waitFor(d, '.cal-today')
+    assert.match(await d.text(await d.find('.nav-timer')), /一時停止/)
+    assert.match(await d.text(await d.find('.cal-today')), /\d+問/)
     console.log('OK')
   } finally {
     await d.close()

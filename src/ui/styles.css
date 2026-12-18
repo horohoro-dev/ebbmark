@@ -540,3 +540,164 @@ table.rows {
 .preview {
   margin-top: 16px;
 }
+
+.nav-timer {
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.9rem;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 3px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nav-timer-shortBreak,
+.nav-timer-longBreak {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.timer {
+  margin-bottom: 16px;
+  border-top: 4px solid var(--accent);
+}
+.timer-shortBreak,
+.timer-longBreak {
+  border-top-color: var(--ok);
+}
+.timer-phase {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.timer-shortBreak .timer-phase,
+.timer-longBreak .timer-phase {
+  color: var(--ok);
+}
+.timer-clock {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 4.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.timer-cycle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.timer-cycle .hint {
+  margin-left: 6px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+}
+.dot-done {
+  background: var(--accent);
+}
+.dot-current {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-width: 2px;
+}
+.btn-large {
+  min-width: 140px;
+  padding: 10px 24px;
+  font-size: 1.05rem;
+}
+.stats-inline {
+  max-width: 420px;
+  margin: 20px auto 8px;
+}
+.checkbox {
+  width: 18px;
+  height: 18px;
+}
+
+table.calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+.calendar th {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.calendar th.sun {
+  color: var(--ng);
+}
+.calendar th.sat {
+  color: var(--accent);
+}
+.calendar td {
+  padding: 0;
+  vertical-align: top;
+}
+.cal-day {
+  width: 100%;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cal-day:hover {
+  border-color: var(--accent);
+}
+.cal-date {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.cal-today .cal-date {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cal-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.cal-time {
+  font-weight: 600;
+}
+.cal-answers {
+  color: var(--muted);
+}
+.cal-level-1 {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+.cal-level-2 {
+  background: color-mix(in srgb, var(--accent) 20%, var(--panel));
+}
+.cal-level-3 {
+  background: color-mix(in srgb, var(--accent) 32%, var(--panel));
+}
+.cal-level-4 {
+  background: color-mix(in srgb, var(--accent) 38%, var(--panel));
+}
+.segments {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-variant-numeric: tabular-nums;
+}
+main.main > .panel + .panel {
+  margin-top: 16px;
+}

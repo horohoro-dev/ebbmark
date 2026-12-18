@@ -6,14 +6,22 @@ import { formatDateTime, formatRate, formatRelative } from './format'
 import { Markdown } from './Markdown'
 import { QuestionHeader } from './QuestionHeader'
 
-export function Detail({ row, onBack }: { row: QuestionRow; onBack: () => void }) {
+export function Detail({
+  row,
+  onBack,
+  backLabel,
+}: {
+  row: QuestionRow
+  onBack: () => void
+  backLabel: string
+}) {
   const q = row.question
   const now = new Date()
   return (
     <section className="panel">
       <div className="actions actions-left">
         <button type="button" className="btn" onClick={onBack}>
-          ← サマリーへ戻る
+          ← {backLabel}
         </button>
         <span className="hint">閲覧のみです。回答の記録と次回の出題日は変わりません。</span>
       </div>

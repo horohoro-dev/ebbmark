@@ -1,4 +1,4 @@
-//! アプリのデータ領域（設定と学習履歴）の読み書き。
+//! アプリのデータ領域（設定、学習履歴、学習時間）の読み書き。
 //!
 //! 書けるのは決まった名前のファイルだけ。書き込みは一時ファイルに書いてから置き換え、
 //! 途中で落ちても既存のファイルを壊さない。置き換える前の内容は `.bak` に残す。
@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// フロントエンドから読み書きできるデータの名前。
-pub const ALLOWED_NAMES: &[&str] = &["settings", "history"];
+pub const ALLOWED_NAMES: &[&str] = &["settings", "history", "study_time"];
 
 pub fn file_for(dir: &Path, name: &str) -> Result<PathBuf, String> {
     if !ALLOWED_NAMES.contains(&name) {
@@ -68,5 +68,6 @@ mod tests {
         let dir = TempDir::new().unwrap();
         assert!(save(dir.path(), "../evil", "x").is_err());
         assert!(load(dir.path(), "other").is_err());
+        assert!(load(dir.path(), "study_time").is_ok());
     }
 }

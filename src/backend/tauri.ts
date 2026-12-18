@@ -2,6 +2,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { open } from '@tauri-apps/plugin-dialog'
+import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification'
 import type { ScanResult } from '../core/types'
 import type { AppDataName, Backend } from './types'
 
@@ -31,4 +32,16 @@ export const tauriBackend: Backend = {
     invoke<void>('save_app_data', { name, content }),
   appDataLocation: () => invoke<string>('app_data_location'),
   copyText: (text) => writeText(text),
+  async prepareNotifications() {
+    if (await isPermissionGranted()) return true
+    return (await requestPermission()) === 'granted'
+  },
+  // 通知は Rust 側で待って出す（ウィンドウが隠れて画面のタイマーが遅れても、時間どおりに知らせるため）
+  scheduleNotification: (delayMs, title, body) =>
+    invoke<void>('schedule_notification', {
+      delayMs: Math.max(0, Math.round(delayMs)),
+      title,
+      body,
+    }),
+  cancelNotification: () => invoke<void>('cancel_notification'),
 }
