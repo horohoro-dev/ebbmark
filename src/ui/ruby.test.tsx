@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { describe, expect, it } from 'vitest'
-import { remarkRuby, RubyText } from './ruby'
+import { RubyText, remarkRuby } from './ruby'
 
 const render = (md: string) =>
   renderToStaticMarkup(
