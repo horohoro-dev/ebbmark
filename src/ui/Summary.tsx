@@ -11,6 +11,7 @@ import {
 } from '../core/stats'
 import { CopyButton } from './CopyButton'
 import { formatDateTime, formatRate, formatRelative } from './format'
+import { RubyText } from './ruby'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'id', label: 'ID' },
@@ -118,7 +119,7 @@ export function Summary({ rows, onOpen }: { rows: QuestionRow[]; onOpen: (id: st
               <tr key={r.id} onClick={() => onOpen(r.id)} className="row-link">
                 <td className="mono">{r.id}</td>
                 <td className="cell-title">
-                  {r.title ?? '—'}
+                  {r.title ? <RubyText text={r.title} /> : '—'}
                   {r.status !== 'valid' && (
                     <span className="badge badge-muted">{STATUS_LABEL[r.status]}</span>
                   )}

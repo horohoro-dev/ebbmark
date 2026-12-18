@@ -87,6 +87,16 @@ describe('集計', () => {
     expect(sortRows(rows, 'answered', false)[0]?.id).toBe('a')
   })
 
+  it('タイトルは、ふりがなを除いた本文で並べ替える', () => {
+    const titled = (id: string, title: string): Question => ({ ...q(id), title })
+    const rows = buildRows(
+      [titled('x', '{TCP|ティーシーピー}の特徴'), titled('y', 'DNSの役割')],
+      [],
+      emptyHistory(),
+    )
+    expect(sortRows(rows, 'title', true).map((r) => r.id)).toEqual(['y', 'x'])
+  })
+
   it('文字列・状態・正解率で絞り込む', () => {
     const { rows } = setup()
     expect(filterRows(rows, { text: 'TITLE B' }, now).map((r) => r.id)).toEqual(['b'])

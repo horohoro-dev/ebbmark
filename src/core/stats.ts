@@ -1,5 +1,6 @@
 /** サマリーの集計。履歴を読むだけで、変更はしない */
 import type { HistoryData, ReviewEntry } from './history'
+import { stripRuby } from './ruby'
 import type { ExcludedQuestion, Question } from './types'
 
 /** 問題の状態。valid: 出題できる、excluded: 不備で除外中、missing: ワークスペースに見つからない */
@@ -159,7 +160,7 @@ export function sortRows(
       case 'id':
         return r.id
       case 'title':
-        return r.title
+        return r.title === null ? null : stripRuby(r.title)
       case 'answered':
         return r.answered
       case 'correct':

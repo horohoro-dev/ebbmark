@@ -61,6 +61,7 @@ src/
     queue.ts       出題順と新しい問題の1日の上限
     stats.ts       サマリーの集計・絞り込み・並べ替え
     locate.ts      コピー用の文字列（ID と場所、除外の理由）
+    ruby.ts        ふりがなの記法 `{本文|ふりがな}` の分割と、構文木での置き換え
     settings.ts    設定の形式
   backend/       画面からワークスペースと保存領域へアクセスする境界。tauri.ts（本番）と web.ts（dev:web 用）
   ui/            React の画面と部品
@@ -91,6 +92,7 @@ scripts/         開発用スクリプト
 - Markdown 内の HTML は描画しません。`rehype-raw` と `dangerouslySetInnerHTML` は使わないでください。HTML はそのまま文字として表示されるか、捨てられます。
 - 外部 URL の画像は読み込みません。Content Security Policy（読み込み元を制限するブラウザの仕組み）で `img-src` を自前の画像スキームと `data:` などに限ります。
 - リンクを押してもアプリ内の画面は移動させません。
+- ふりがな `{本文|ふりがな}` は、構文木の節に `data.hName` を付けて `<ruby>` 要素にします（`src/core/ruby.ts`）。HTML の `<ruby>` タグを描画できるようにはしません。タイトルのように Markdown として描画しない文字列は、`src/ui/ruby.tsx` の `RubyText` で表示します。
 
 ### 解析と除外
 
