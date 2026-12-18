@@ -2,6 +2,7 @@
 import { exclusionListLocator, exclusionLocator, locationLabel } from '../core/locate'
 import type { ExcludedQuestion } from '../core/types'
 import { CopyButton } from './CopyButton'
+import { RubyText } from './ruby'
 
 export function Excluded({ excluded }: { excluded: ExcludedQuestion[] }) {
   return (
@@ -24,7 +25,7 @@ export function Excluded({ excluded }: { excluded: ExcludedQuestion[] }) {
               <div className="excluded-head">
                 <span className="mono">{locationLabel(e.file, e.line)}</span>
                 <span className="qid">{e.id ?? 'ID なし'}</span>
-                <span>{e.title ?? '（タイトルなし）'}</span>
+                <span>{e.title ? <RubyText text={e.title} /> : '（タイトルなし）'}</span>
                 <CopyButton text={exclusionLocator(e)} label="コピー" />
               </div>
               <ul className="issues">

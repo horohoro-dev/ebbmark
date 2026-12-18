@@ -3,11 +3,13 @@
  * - HTML は描画しない（skipHtml。rehype-raw は使わない）
  * - 画像は Markdown ファイルからの相対パスを解決し、バックエンドの画像 URL に置き換える
  * - リンクはアプリの画面を移動させないよう、ただの文字として表示する
+ * - `{本文|ふりがな}` はふりがなつき（`<ruby>`）で表示する
  */
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { resolveImagePath } from '../core/paths'
 import { useBackend } from './context'
+import { remarkRuby } from './ruby'
 
 export function Markdown({
   source,
@@ -22,7 +24,7 @@ export function Markdown({
   return (
     <div className={inline ? 'md md-inline' : 'md'}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkRuby]}
         skipHtml
         urlTransform={(url, key) => {
           if (key === 'src') {
