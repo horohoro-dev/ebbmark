@@ -36,9 +36,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "app"
-    ],
+    "targets": ["app"],
     "category": "Education",
     "copyright": "Copyright (c) 2026 horohoro-dev. MIT License.",
     "icon": [

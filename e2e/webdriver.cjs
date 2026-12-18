@@ -46,7 +46,7 @@ module.exports = async function session(app) {
       return api.click(await api.button(label))
     },
     async screenshot(path) {
-      require('fs').writeFileSync(
+      require('node:fs').writeFileSync(
         path,
         Buffer.from(await req('GET', `/session/${id}/screenshot`), 'base64'),
       )
