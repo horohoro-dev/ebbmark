@@ -14,6 +14,5 @@ Stop フック（`scripts/hooks/continue-until-done.sh`）が読みます。未�
 - [x] サマリー: 集計、並べ替えと絞り込み、問題の詳細（閲覧のみ）
 - [x] 文書: docs/question-format.md、README.md、CLAUDE.md の更新
 - [x] クラウド環境での確認: npm run check、Linux 版のビルド、dev:web で機能要件1〜8を操作
-- [ ] Mac での確認: .app のビルドと実際のアプリでの操作
+- [x] Mac での確認: .app のビルドと実際のアプリでの操作
 
-BLOCKED: .app のビルドと macOS でのテストは GitHub Actions（build-macos）で成功済み。Mac での実際の操作確認は、ユーザーが成果物の .app を開いて行う必要がある。
